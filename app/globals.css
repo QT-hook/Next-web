@@ -68,6 +68,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
+  --site-search-input-border: oklch(0.61 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -103,6 +104,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
+  --site-search-input-border: oklch(0.56 0 0);
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -316,10 +318,15 @@ html {
   }
 }
 
-:where(.site-header, .site-drawer, .site-search-dialog, .site-page)
-  :focus-visible {
+:where(.site-header, .site-drawer, .site-search-dialog, .site-page, .docs-shell)
+  :focus-visible,
+[data-slot="code-block-content"]:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
+}
+
+[data-slot="code-block-content"]:focus-visible {
+  outline-offset: -4px;
 }
 
 .site-overlay {
@@ -401,7 +408,7 @@ html {
   width: 100%;
   margin-block: 0.65rem;
   padding: 0.6rem 0.8rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--site-search-input-border);
   border-radius: 0.75rem;
   background: var(--background);
 }
@@ -591,6 +598,7 @@ html {
   display: grid;
   min-width: 0;
   min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 .docs-toolbar {

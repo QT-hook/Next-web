@@ -26,7 +26,7 @@ export default async function AboutPage() {
             专注现代 Web 与底层工具链。
           </p>
           <ul className="flex flex-wrap gap-2">
-            {["Arch / Omarchy", "Rust", "Bun + Next.js"].map((tag) => (
+            {["Ubuntu / Omarchy","Rust","Bun + Next.js","shdacn"].map((tag) => (
               <li key={tag} className="content-chip">
                 {tag}
               </li>

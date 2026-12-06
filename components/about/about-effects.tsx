@@ -71,6 +71,7 @@ export function AboutSignature() {
           fillMode="wipe"
           wipeFrom="left"
           hoverRedraw
+          shadow
         />
       )}
     </div>

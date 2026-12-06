@@ -17,14 +17,14 @@ export function SiteBrandText() {
       <SignalType
         ref={signal}
         text="QT-Hook"
-        trigger="view"
-        unlit="dim"
-        outlineOpacity={0.7}
-        flickers={1}
-        flash={0.3}
-        interference={0}
-        instability={0}
-        clickCycle={false}
+        // trigger="view"
+        // unlit="dim"
+        // outlineOpacity={0.7}
+        // flickers={1}
+        // flash={0.3}
+        // interference={0}
+        // instability={0}
+        // clickCycle={false}
       />
     </button>
   )
