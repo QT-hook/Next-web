@@ -12,6 +12,7 @@ import { ChevronRight, Menu, Search, X } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useId, useState, type ReactNode } from "react"
 
+import { matchesSearch } from "@/lib/site-search"
 import { searchLinks } from "@/lib/site-navigation"
 
 type SearchEntry = { href: string; label: string; keywords?: string }
@@ -27,13 +28,8 @@ export function SearchDialog({
   const [query, setQuery] = useState("")
   const [fresh, setFresh] = useState<SearchEntry[] | null>(null)
   const inputId = useId()
-  const words = query.trim().toLowerCase().split(/\s+/)
-  const results = [...searchLinks, ...(fresh ?? articleLinks)].filter(
-    (entry) => {
-      const keywords = "keywords" in entry ? entry.keywords : ""
-      const text = `${entry.label} ${entry.href} ${keywords}`
-      return words.every((word) => text.includes(word))
-    }
+  const results = [...searchLinks, ...(fresh ?? articleLinks)].filter((entry) =>
+    matchesSearch(entry, query)
   )
 
   function closeSearch() {

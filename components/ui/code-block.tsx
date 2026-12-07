@@ -92,14 +92,17 @@ function CodeBlockCopyButton({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button> & { value: string }) {
-  const [copied, setCopied] = React.useState(false)
+  const [status, setStatus] = React.useState<"idle" | "copied" | "failed">(
+    "idle"
+  )
+  const copied = status === "copied"
 
   React.useEffect(() => {
     if (!copied) {
       return
     }
 
-    const timeout = setTimeout(() => setCopied(false), 2000)
+    const timeout = setTimeout(() => setStatus("idle"), 2000)
     return () => clearTimeout(timeout)
   }, [copied])
 
@@ -110,24 +113,41 @@ function CodeBlockCopyButton({
         data-copied={copied || undefined}
         variant={variant}
         size={size}
-        aria-label={copied ? "Copied" : "Copy"}
+        aria-label={copied ? "已复制代码" : "复制代码"}
         className={cn(
           "hover:bg-foreground/5 dark:hover:bg-foreground/10",
           className
         )}
-        onClick={(event, details) => {
+        onClick={async (event, details) => {
           onClick?.(event, details)
-          navigator.clipboard
-            .writeText(value)
-            .then(() => setCopied(true))
-            .catch(() => {})
+          if (event.defaultPrevented) return
+          setStatus("idle")
+          try {
+            if (!navigator.clipboard) {
+              setStatus("failed")
+              return
+            }
+            await navigator.clipboard.writeText(value)
+            setStatus("copied")
+          } catch {
+            setStatus("failed")
+          }
         }}
         {...props}
       >
         {copied ? <CheckIcon /> : <CopyIcon />}
       </Button>
-      <span aria-live="polite" className="sr-only">
-        {copied ? "Copied" : ""}
+      <span
+        role="status"
+        className={
+          status === "failed" ? "text-xs text-muted-foreground" : "sr-only"
+        }
+      >
+        {status === "failed"
+          ? "复制失败，请手动选中复制"
+          : copied
+            ? "已复制代码"
+            : ""}
       </span>
     </>
   )

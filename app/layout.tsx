@@ -5,8 +5,7 @@ import type { ReactNode } from "react"
 import "./globals.css"
 import { SiteHeader } from "@/components/layout/site-header"
 import { ThemeBackground } from "@/components/layout/theme-background"
-import { getBlogPosts } from "@/lib/blog-posts"
-import { blogHref } from "@/lib/blog-types"
+import { getBlogSearchEntries } from "@/lib/blog-posts"
 import { ThemeProvider } from "@/components/theme-provider"
 
 const inter = Inter({ subsets: ["latin"], variable: "--site-font-sans" })
@@ -25,12 +24,7 @@ export default async function RootLayout({
 }: {
   children: ReactNode
 }) {
-  const posts = await getBlogPosts()
-  const articleLinks = posts.map(({ meta }) => ({
-    href: blogHref(meta.slug),
-    label: meta.title,
-    keywords: [meta.category, ...meta.tags].join(" "),
-  }))
+  const articleLinks = await getBlogSearchEntries()
 
   return (
     <html

@@ -16,7 +16,26 @@ mkdir "$dir/images"
 cp components/icons/avatar.png "$dir/images/test.png"
 
 write_post() {
-  printf '# %s\n\n![测试图](./images/test.png)\n\n```tsx title="demo.tsx" {1}\nconst value = 42\n```\n' "$1" > "$dir/index.pending"
+  cat > "$dir/index.pending" <<EOF
+---
+publishedAt: '2026-02-30'
+tags: [WebGL]
+---
+# $1
+
+[跳到小节](#smoke-heading) · [返回文章顶部](#article-top) · 脚注[^sample]
+
+## Smoke heading
+
+![测试图](./images/test.png)
+
+\`\`\`tsx title="demo.tsx" {1}
+const value = 42
+\`\`\`
+
+[^sample]: 脚注正文
+EOF
+  TZ=UTC touch -t 202604191200 "$dir/index.pending"
   mv "$dir/index.pending" "$dir/index.md"
 }
 
@@ -33,6 +52,14 @@ expect /blog 'Content smoke title A'
 expect /api/blog-search 'Content smoke title A'
 expect "/blog/$slug" 'data-variant="highlighted"'
 expect "/blog/$slug" "blog-assets/$slug/images/test.png"
+expect /api/blog-search 'WebGL'
+expect "/blog/$slug" 'dateTime="2026-04-19"'
+expect "/blog/$slug" 'href="#section-smoke-heading"'
+expect "/blog/$slug" 'href="#article-top"'
+expect "/blog/$slug" 'href="#user-content-fn-sample"'
+expect "/blog/$slug" 'id="user-content-fn-sample"'
+expect "/blog/$slug" 'href="#user-content-fnref-sample"'
+expect "/blog/$slug" 'id="user-content-fnref-sample"'
 headers=$(curl -fsS -D - -o /dev/null "$base/blog-assets/$slug/images/test.png")
 grep -qi 'content-type: image/png' <<< "$headers"
 grep -qi 'x-content-type-options: nosniff' <<< "$headers"

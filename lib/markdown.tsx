@@ -114,6 +114,7 @@ export async function renderMarkdown(
   const tree = (await processor.run(parsed)) as Root
   const headings: Heading[] = []
   const blocks = new Map<string, ReactNode>()
+  const fragmentLinks: Element[] = []
   let codeId = 0
 
   async function walk(node: Root | Element) {
@@ -144,8 +145,10 @@ export async function renderMarkdown(
               : undefined
           )
           if (!href) delete child.properties.href
-          else if (href.startsWith("#") && !href.startsWith("#section-"))
-            child.properties.href = `#section-${href.slice(1)}`
+          else {
+            child.properties.href = href
+            if (href.startsWith("#")) fragmentLinks.push(child)
+          }
         }
         if (child.tagName === "img") {
           let src = safeUrl(
@@ -224,17 +227,38 @@ export async function renderMarkdown(
     )
   }
   await walk(tree)
+  const headingIds = new Set(headings.map(({ id }) => id))
+  for (const link of fragmentLinks) {
+    // Footnotes keep their original IDs, even if a heading has a similar name.
+    if (
+      "dataFootnoteRef" in link.properties ||
+      "dataFootnoteBackref" in link.properties
+    )
+      continue
+    const href = String(link.properties.href)
+    let fragment = href.slice(1)
+    try {
+      fragment = decodeURIComponent(fragment)
+    } catch {
+      // Leave unmatched fragments unchanged.
+    }
+    if (!headingIds.has(fragment) && headingIds.has(`section-${fragment}`))
+      link.properties.href = `#section-${href.slice(1)}`
+  }
 
   const optionsJsx = {
     Fragment,
     jsx,
     jsxs,
     components: {
-      a: ({ href, children }: React.ComponentProps<"a">) =>
+      a: ({ href, children, ...props }: React.ComponentProps<"a">) =>
         href?.startsWith("/") ? (
-          <Link href={href}>{children}</Link>
+          <Link {...props} href={href}>
+            {children}
+          </Link>
         ) : href ? (
           <a
+            {...props}
             href={href}
             {...(/^https?:/i.test(href)
               ? { target: "_blank", rel: "noopener noreferrer" }

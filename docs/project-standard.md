@@ -48,7 +48,7 @@
 | 命令 | 用途 |
 | --- | --- |
 | `bun run lint` | 运行 ESLint，检查代码规则。 |
-| `bun run typecheck` | 运行 TypeScript 类型检查。 |
+| `bun run typecheck` | 生成 Next.js 类型，再运行 TypeScript 类型检查；无需预先构建。 |
 | `bun run format` | 用 Prettier 改写仓库匹配的 TypeScript 文件。限定到本次改动时可执行 `bun run prettier --write <文件路径>`。 |
 | `bun run build` | 检查生产构建。路由、依赖、环境变量和构建配置改动后运行。 |
 | `bun run start` | 在构建成功后启动生产模式，用于本地验证。 |
