@@ -42,4 +42,5 @@ pnpm-debug.log*
 next-env.d.ts
 
 # React Bits Pro licensed source (install locally; see docs/theme-and-navigation.md)
+/components/react-bits/prism-carousel.tsx
 /components/react-bits/signal-type.tsx

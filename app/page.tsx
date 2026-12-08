@@ -3,6 +3,8 @@ import Link from "next/link"
 
 import { primaryLinks } from "@/lib/site-navigation"
 
+import { HomeCarousel } from "./_components/home-carousel"
+
 const summaries = {
   "/docs": "站点使用指南与技术文档",
   "/blog": "开发笔记与文章",
@@ -24,6 +26,7 @@ export default function Page() {
           查看文档 <ArrowUpRight aria-hidden className="size-4" />
         </Link>
       </section>
+      <HomeCarousel />
       <ul
         className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
         aria-label="站点栏目"

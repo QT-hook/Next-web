@@ -21,7 +21,7 @@
 
 顶栏使用 `ResizeObserver` 测量四槽位固有宽度与容器净宽。主导航和操作区在紧凑态移出排版并置为 `inert`，内部仍保留可测量宽度。空间恢复时关闭抽屉并显示完整顶栏。窄屏和药丸态的搜索入口收为图标。[顶栏实现](../components/layout/site-header.tsx)
 
-抽屉右侧弹出，由 UI SDK Dialog 管理模态和键盘焦点。导航项使用有边框的实体链接，当前页实色高亮。底部 GitHub 在上、登录在下，两项全宽。普通功能图标用 Lucide，品牌和 GitHub 标识复用仓库 SVG。品牌图标链接到首页；旁边的 SignalType 字样可用点击、Enter 或 Space 重播动效。少于 `22.5rem` 时隐藏字样，减少动态效果时不播放闪烁。[弹层实现](../components/layout/site-dialogs.tsx) · [品牌图标](../components/icons/index.tsx)
+抽屉右侧弹出，由 UI SDK Dialog 管理模态和键盘焦点。导航项使用有边框的实体链接，当前页实色高亮。底部 GitHub 在上、登录在下，两项全宽。普通功能图标用 Lucide，品牌和 GitHub 标识复用仓库 SVG。品牌图标链接到首页；点击旁边的 SignalType 字样或聚焦后按 Enter，会重播动效并返回首页。少于 `22.5rem` 时隐藏字样，减少动态效果时不播放闪烁。[弹层实现](../components/layout/site-dialogs.tsx) · [品牌图标](../components/icons/index.tsx)
 
 ## 搜索和页面接入
 
@@ -34,6 +34,9 @@
 - [Particles](https://reactbits.dev/backgrounds/particles) 与 [GhostFibers](https://reactbits.dev/backgrounds/ghost-fibers) 源自公开注册表的 `-TS-TW` 版本。源码置于 `components/react-bits/`，生成代码将 `settingsRef` 更新放到 effect 内。升级时先查看 CLI 输出，再保留此调整并复跑检查。
 - [SignalType](https://pro.reactbits.dev/docs/components/signal-type) 是授权组件。持有许可证时在项目本地环境配置 `REACTBITS_LICENSE_KEY`，再运行 `bun run shadcn add @reactbits-starter/signal-type-tw`。`components.json` 只包含变量引用。密钥仅用于官方注册表安装，不供浏览器或应用运行时读取。
 - `components/react-bits/signal-type.tsx` 由 Git 忽略，避免公开分发 Pro 源码。Next.js 启动或构建时通过 Turbopack 别名自动选用已安装的源码；没有该文件时使用本地字样组件。安装后重启开发服务，发布需要该动效时在构建前完成授权安装。
+
+- [Prism Carousel](https://pro.reactbits.dev/docs/components/prism-carousel) 使用相同的授权安装方式。将 `REACTBITS_LICENSE_KEY` 加入当前终端环境后，运行 `bun x shadcn@latest add @reactbits-starter/prism-carousel-tw`，然后重启开发服务。源码位于 `components/react-bits/prism-carousel.tsx`，首页参数见 [home-carousel.tsx](../app/_components/home-carousel.tsx)。未安装组件时首页会自动收起轮播区域。
+- 首页轮播图片放在 `public/images/home/carousel/`，按 `/images/home/carousel/<文件名>` 引用。在 [home-carousel-items.ts](../app/_components/home-carousel-items.ts) 中添加、删除或调整图片顺序，并维护 `alt`、标题和副标题。初始图片沿用 React Bits 的建筑示例图。
 
 ## 验收
 

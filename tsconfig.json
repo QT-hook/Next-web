@@ -20,6 +20,7 @@
     ],
     "paths": {
       "@/*": ["./*"],
+      "site-prism-carousel": ["./app/_components/prism-carousel-fallback"],
       "site-signal-type": ["./components/layout/signal-type-fallback"]
     }
   },

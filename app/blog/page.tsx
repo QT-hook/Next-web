@@ -1,4 +1,4 @@
-import { BlogList } from "@/components/blog/blog-list"
+import { BlogList } from "./_components/blog-list"
 import { getBlogPosts } from "@/lib/blog-posts"
 
 export const metadata = { title: "博客" }

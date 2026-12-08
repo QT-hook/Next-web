@@ -2,8 +2,8 @@ import { ArrowUpRight } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
-import { AboutSignature, TechStack } from "@/components/about/about-effects"
-import { ContributionGrid } from "@/components/about/contribution-grid"
+import { AboutSignature, TechStack } from "./_components/about-effects"
+import { ContributionGrid } from "./_components/contribution-grid"
 import avatar from "@/components/icons/avatar.png"
 import { getContributions, githubUsername } from "@/lib/github-contributions"
 

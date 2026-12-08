@@ -5,7 +5,7 @@
 阅读器参考设计图：工具条显示面包屑和专注按钮，左侧目录可折叠，正文在同一阅读舱内独立滚动。宽度低于 `50rem` 时默认收起目录；专注模式弱化其他段落，同时保持可读对比度。支持目录锚点和阅读位置高亮。
 
 - 正文维护在 `content/docs/`，现有入口：`/docs`、`/docs/theme` 和 `/docs/publishing`。
-- 新增文档时，加一个 Next.js 页面入口，并更新 `components/docs/reader.tsx` 中的文档导航。构建时渲染正文。
+- 新增文档时，加一个 Next.js 页面入口，并更新 `app/docs/_components/reader.tsx` 中的文档导航。构建时渲染正文。
 
 ## 博客 `/blog`
 

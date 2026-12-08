@@ -1,4 +1,4 @@
-import { Document } from "@/components/docs/document"
+import { Document } from "../_components/document"
 
 export const metadata = { title: "内容发布" }
 

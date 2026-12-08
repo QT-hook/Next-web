@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
-import { Reader } from "@/components/docs/reader"
+import { Reader } from "./reader"
 import { renderMarkdown } from "@/lib/markdown"
 
 export async function Document({

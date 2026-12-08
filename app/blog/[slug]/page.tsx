@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { ArticleOutline } from "@/components/blog/article-outline"
+import { ArticleOutline } from "./_components/article-outline"
 import { getBlogPosts } from "@/lib/blog-posts"
 import { blogHref } from "@/lib/blog-types"
 import { renderMarkdown } from "@/lib/markdown"

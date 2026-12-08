@@ -7,17 +7,37 @@ export type SignalTypeHandle = { cycle: () => void }
 interface SignalTypeProps {
   ref?: Ref<SignalTypeHandle>
   text: string
+  color?: string
+  glowColor?: string
+  className?: string
   trigger?: "view"
-  unlit?: "dim"
+  unlit?: "outline"
+  outlineWidth?: number
   outlineOpacity?: number
+  glow?: number
+  glowSize?: number
   flickers?: number
   flash?: number
+  speed?: number
+  stagger?: number
+  delay?: number
+  order?: "random"
   interference?: number
+  interferenceRadius?: number
   instability?: number
+  loopDelay?: number
+  seed?: number
   clickCycle?: boolean
+  loop?: boolean
+  paused?: boolean
 }
 
-export default function SignalTypeFallback({ ref, text }: SignalTypeProps) {
+export default function SignalTypeFallback({
+  ref,
+  text,
+  className,
+  color,
+}: SignalTypeProps) {
   const label = useRef<HTMLSpanElement>(null)
 
   useImperativeHandle(
@@ -34,5 +54,9 @@ export default function SignalTypeFallback({ ref, text }: SignalTypeProps) {
     []
   )
 
-  return <span ref={label}>{text}</span>
+  return (
+    <span ref={label} className={className} style={{ color }}>
+      {text}
+    </span>
+  )
 }
