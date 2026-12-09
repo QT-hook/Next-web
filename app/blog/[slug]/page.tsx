@@ -2,7 +2,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { ArticleOutline } from "./_components/article-outline"
-import { getBlogPosts } from "@/lib/blog-posts"
+import { getBlogMetadata, getBlogPost } from "@/lib/blog-posts"
 import { blogHref } from "@/lib/blog-types"
 import { renderMarkdown } from "@/lib/markdown"
 
@@ -12,18 +12,21 @@ type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params
-  const post = (await getBlogPosts()).find((entry) => entry.meta.slug === slug)
+  const post = (await getBlogMetadata()).find((entry) => entry.slug === slug)
   return post
-    ? { title: post.meta.title, description: post.meta.summary }
+    ? { title: post.title, description: post.summary }
     : { title: "文章不存在" }
 }
 
 export default async function ArticlePage({ params }: Props) {
   const { slug } = await params
-  const posts = await getBlogPosts()
-  const index = posts.findIndex((entry) => entry.meta.slug === slug)
-  if (index < 0) notFound()
-  const { meta, body, bundled } = posts[index]
+  const [posts, current] = await Promise.all([
+    getBlogMetadata(),
+    getBlogPost(slug),
+  ])
+  const index = posts.findIndex((entry) => entry.slug === slug)
+  if (!current || index < 0) notFound()
+  const { meta, body, bundled } = current
   const { headings, content } = await renderMarkdown(body, {
     omitTitle: true,
     assetBase: bundled ? `/blog-assets/${encodeURIComponent(slug)}` : undefined,
@@ -62,14 +65,14 @@ export default async function ArticlePage({ params }: Props) {
               ({ post, label }) =>
                 post && (
                   <Link
-                    key={post.meta.slug}
-                    href={blogHref(post.meta.slug)}
+                    key={post.slug}
+                    href={blogHref(post.slug)}
                     className="site-card grid gap-1 p-4"
                   >
                     <span className="text-xs text-muted-foreground">
                       {label}
                     </span>
-                    {post.meta.title}
+                    {post.title}
                   </Link>
                 )
             )}

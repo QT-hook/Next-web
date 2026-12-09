@@ -12,25 +12,30 @@ import { ChevronRight, Menu, Search, X } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useId, useState, type ReactNode } from "react"
 
+import { Button } from "@/components/ui/button"
 import { matchesSearch } from "@/lib/site-search"
 import { searchLinks } from "@/lib/site-navigation"
 
 type SearchEntry = { href: string; label: string; keywords?: string }
 
-export function SearchDialog({
-  blocked,
-  articleLinks,
-}: {
-  blocked: boolean
-  articleLinks: SearchEntry[]
-}) {
+export function SearchDialog({ blocked }: { blocked: boolean }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
-  const [fresh, setFresh] = useState<SearchEntry[] | null>(null)
+  const [articles, setArticles] = useState<SearchEntry[] | null>(null)
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
+    "loading"
+  )
+  const [attempt, setAttempt] = useState(0)
   const inputId = useId()
-  const results = [...searchLinks, ...(fresh ?? articleLinks)].filter((entry) =>
+  const results = [...searchLinks, ...(articles ?? [])].filter((entry) =>
     matchesSearch(entry, query)
   )
+
+  function openSearch() {
+    if (open) return
+    setStatus("loading")
+    setOpen(true)
+  }
 
   function closeSearch() {
     setOpen(false)
@@ -41,20 +46,26 @@ export function SearchDialog({
     if (!open) return
     const controller = new AbortController()
     fetch("/api/blog-search", { cache: "no-store", signal: controller.signal })
-      .then((response) =>
-        response.ok ? (response.json() as Promise<SearchEntry[]>) : null
-      )
-      .then((entries) => {
-        if (entries && !controller.signal.aborted) setFresh(entries)
+      .then((response) => {
+        if (!response.ok) throw new Error("文章索引请求失败")
+        return response.json() as Promise<SearchEntry[]>
       })
-      .catch(() => {})
+      .then((entries) => {
+        if (controller.signal.aborted) return
+        setArticles(entries)
+        setStatus("ready")
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus("failed")
+      })
     return () => controller.abort()
-  }, [open])
+  }, [open, attempt])
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if (
         blocked ||
+        open ||
         event.defaultPrevented ||
         event.repeat ||
         event.isComposing ||
@@ -66,19 +77,20 @@ export function SearchDialog({
         return
 
       event.preventDefault()
+      setStatus("loading")
       setOpen(true)
     }
 
     window.addEventListener("keydown", handleShortcut)
     return () => window.removeEventListener("keydown", handleShortcut)
-  }, [blocked])
+  }, [blocked, open])
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) closeSearch()
+        if (next) openSearch()
+        else closeSearch()
       }}
     >
       <DialogTrigger
@@ -113,9 +125,37 @@ export function SearchDialog({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <p className="sr-only" role="status">
-          {results.length} 项结果
+        <p
+          role="status"
+          className={
+            status === "ready"
+              ? "sr-only"
+              : "mb-2 text-sm text-muted-foreground"
+          }
+        >
+          {status === "loading"
+            ? "正在加载文章索引…"
+            : status === "failed"
+              ? articles !== null
+                ? "无法刷新文章索引，仍可搜索上次加载的文章。"
+                : "无法加载文章索引，仍可搜索站点页面。"
+              : `${results.length} 项结果`}
         </p>
+        {status === "failed" && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mb-2"
+            onClick={() => {
+              document.getElementById(inputId)?.focus()
+              setStatus("loading")
+              setAttempt((value) => value + 1)
+            }}
+          >
+            重试
+          </Button>
+        )}
         {results.length ? (
           <ul className="site-search-results">
             {results.map(({ href, label }) => (
@@ -131,11 +171,9 @@ export function SearchDialog({
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="py-5 text-sm text-muted-foreground">
-            没有匹配的站点入口。
-          </p>
-        )}
+        ) : status === "ready" ? (
+          <p className="py-5 text-sm text-muted-foreground">没有匹配的结果。</p>
+        ) : null}
       </DialogContent>
     </Dialog>
   )

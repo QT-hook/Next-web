@@ -5,7 +5,6 @@ import type { ReactNode } from "react"
 import "./globals.css"
 import { SiteHeader } from "@/components/layout/site-header"
 import { ThemeBackground } from "@/components/layout/theme-background"
-import { getBlogSearchEntries } from "@/lib/blog-posts"
 import { ThemeProvider } from "@/components/theme-provider"
 
 const inter = Inter({ subsets: ["latin"], variable: "--site-font-sans" })
@@ -19,13 +18,7 @@ export const metadata: Metadata = {
   description: "QT-Hook 的个人站点、技术文档与工作台。",
 }
 
-export default async function RootLayout({
-  children,
-}: {
-  children: ReactNode
-}) {
-  const articleLinks = await getBlogSearchEntries()
-
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="zh-CN"
@@ -42,7 +35,7 @@ export default async function RootLayout({
             >
               跳转到正文
             </a>
-            <SiteHeader articleLinks={articleLinks} />
+            <SiteHeader />
             <main id="main" tabIndex={-1} className="flex-1">
               {children}
             </main>

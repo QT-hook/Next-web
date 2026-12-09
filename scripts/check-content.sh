@@ -48,6 +48,8 @@ expect() {
 status() { curl -sS -o /dev/null -w '%{http_code}' "$base$1"; }
 
 write_post 'Content smoke title A'
+response=$(curl -fsS "$base/")
+[[ $response != *"$slug"* ]] || { printf '%s\n' 'Homepage included the blog search index.' >&2; exit 1; }
 expect /blog 'Content smoke title A'
 expect /api/blog-search 'Content smoke title A'
 expect "/blog/$slug" 'data-variant="highlighted"'

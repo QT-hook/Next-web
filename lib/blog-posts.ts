@@ -1,7 +1,7 @@
 import "server-only"
 
 import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises"
-import { join, relative, resolve, isAbsolute, sep } from "node:path"
+import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { cache } from "react"
 import { parse } from "yaml"
 
@@ -17,6 +17,18 @@ const imageTypes: Record<string, string> = {
   avif: "image/avif",
   gif: "image/gif",
 }
+
+type Source = {
+  slug: string
+  path: string
+  bundled: boolean
+  version: string
+  mtime: Date
+}
+type ParsedPost = { body: string; data: Record<string, unknown>; title: string }
+export type BlogPost = { meta: BlogMeta; body: string; bundled: boolean }
+type IndexEntry = { source: Source; meta: BlogMeta }
+let metadataCache = new Map<string, IndexEntry>()
 
 function string(value: unknown) {
   return typeof value === "string" ? value.trim() : ""
@@ -53,7 +65,6 @@ async function bundleSource(base: string, slug: string) {
   return null
 }
 
-// Dynamic blog routes include content/blog explicitly in next.config.ts.
 async function blogSources() {
   const base = await optional(() => realpath(root))
   if (!base) return []
@@ -62,25 +73,25 @@ async function blogSources() {
   )
   if (!entries) return []
   const candidates = new Map<string, { source: string; bundled: boolean }>()
-  for (const entry of entries) {
-    if (!entry.isFile()) continue
-    const match = /^(.+)\.(md|mdx)$/.exec(entry.name)
+  for (const item of entries) {
+    if (!item.isFile()) continue
+    const match = /^(.+)\.(md|mdx)$/.exec(item.name)
     if (!match || !slugPattern.test(match[1])) continue
     if (!candidates.has(match[1]) || match[2] === "md")
       candidates.set(match[1], {
-        source: join(/* turbopackIgnore: true */ base, entry.name),
+        source: join(/* turbopackIgnore: true */ base, item.name),
         bundled: false,
       })
   }
-  for (const entry of entries) {
+  for (const item of entries) {
     if (
-      !entry.isDirectory() ||
-      !slugPattern.test(entry.name) ||
-      candidates.has(entry.name)
+      !item.isDirectory() ||
+      !slugPattern.test(item.name) ||
+      candidates.has(item.name)
     )
       continue
-    const source = await bundleSource(base, entry.name)
-    if (source) candidates.set(entry.name, { source, bundled: true })
+    const source = await bundleSource(base, item.name)
+    if (source) candidates.set(item.name, { source, bundled: true })
   }
   return Array.from(candidates, ([slug, candidate]) => ({
     slug,
@@ -96,32 +107,57 @@ async function inspectSource(base: string, source: string) {
   return file.isFile() ? { path, file } : null
 }
 
-async function readPost(path: string, slug: string) {
-  const raw = (
-    await readFile(/* turbopackIgnore: true */ path, "utf8")
-  ).replace(/\r\n/g, "\n")
-  const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(raw)
-  const body = front ? raw.slice(front[0].length) : raw
-  let data: Record<string, unknown> = {}
-  if (front) {
-    try {
-      const parsed: unknown = parse(front[1], { maxAliasCount: 0 })
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-        data = parsed as Record<string, unknown>
-    } catch {
-      /* A malformed header does not unpublish the article. */
+async function inspectSources(): Promise<Source[]> {
+  const sources = await Promise.all(
+    (await blogSources()).map(async (source): Promise<Source | null> =>
+      optional(async () => {
+        const resolved = await inspectSource(source.base, source.source)
+        if (!resolved) return null
+        const { path, file } = resolved
+        return {
+          slug: source.slug,
+          bundled: source.bundled,
+          path,
+          version: [
+            path,
+            file.dev,
+            file.ino,
+            file.size,
+            file.mtimeMs,
+            file.ctimeMs,
+          ].join("\0"),
+          mtime: file.mtime,
+        }
+      })
+    )
+  )
+  return sources.filter((source): source is Source => source !== null)
+}
+
+const readPost = cache(
+  async (path: string, slug: string): Promise<ParsedPost> => {
+    const raw = (
+      await readFile(/* turbopackIgnore: true */ path, "utf8")
+    ).replace(/\r\n/g, "\n")
+    const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(raw)
+    const body = front ? raw.slice(front[0].length) : raw
+    let data: Record<string, unknown> = {}
+    if (front) {
+      try {
+        const parsed: unknown = parse(front[1], { maxAliasCount: 0 })
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+          data = parsed as Record<string, unknown>
+      } catch {
+        /* A malformed header does not unpublish the article. */
+      }
+    }
+    return {
+      body,
+      data,
+      title: string(data.title) || /^#\s+(.+)$/m.exec(body)?.[1] || slug,
     }
   }
-  return {
-    body,
-    data,
-    title: string(data.title) || /^#\s+(.+)$/m.exec(body)?.[1] || slug,
-    category: string(data.category) || "未分类",
-    tags: Array.isArray(data.tags)
-      ? [...new Set(data.tags.map(string).filter(Boolean))]
-      : [],
-  }
-}
+)
 
 function publishedDate(value: unknown, mtime: Date) {
   const date = string(value)
@@ -136,112 +172,90 @@ function publishedDate(value: unknown, mtime: Date) {
   return mtime.toISOString().slice(0, 10)
 }
 
-export const getBlogPosts = cache(async () => {
-  const posts = await Promise.all(
-    (await blogSources()).map(({ slug, base, source, bundled }) =>
-      optional(async () => {
-        const resolved = await inspectSource(base, source)
-        if (!resolved) return null
-        const { path, file } = resolved
-        const { body, data, title, category, tags } = await readPost(path, slug)
-        const plain = body
-          .replace(/^#\s+.*$/gm, "")
-          .replace(/```[\s\S]*?```/g, "")
-          .replace(/!?(\[([^\]]*)\])\([^)]*\)/g, "$2")
-          .replace(/[#*_`>]/g, "")
-          .replace(/\s+/g, " ")
-          .trim()
-        const cjk =
-          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
-        const count = plain.match(cjk)?.length ?? 0
-        const words =
-          plain.replace(cjk, " ").match(/[\p{L}\p{N}]+/gu)?.length ?? 0
-        const cover = string(data.cover)
-        const meta: BlogMeta = {
-          slug,
-          title,
-          summary:
-            string(data.summary) || Array.from(plain).slice(0, 90).join(""),
-          publishedAt: publishedDate(data.publishedAt, file.mtime),
-          category,
-          tags,
-          icon: string(data.icon) || undefined,
-          cover:
-            /^\/blog\/(?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|webp|avif|gif|svg)$/i.test(
-              cover
-            )
-              ? cover
-              : undefined,
-          featured: data.featured === true,
-          readingMinutes: Math.max(1, Math.ceil(count / 400 + words / 220)),
-        }
-        return { meta, body, bundled }
-      })
-    )
-  )
-  return posts
-    .filter((entry) => entry !== null)
-    .sort(
-      (a, b) =>
-        b.meta.publishedAt.localeCompare(a.meta.publishedAt) ||
-        a.meta.slug.localeCompare(b.meta.slug)
-    )
-})
+function toMeta(source: Source, post: ParsedPost): BlogMeta {
+  const plain = post.body
+    .replace(/^#\s+.*$/gm, "")
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[#*_`>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+  const cjk =
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
+  const count = plain.match(cjk)?.length ?? 0
+  const words = plain.replace(cjk, " ").match(/[\p{L}\p{N}]+/gu)?.length ?? 0
+  const cover = string(post.data.cover)
+  return {
+    slug: source.slug,
+    title: post.title,
+    summary:
+      string(post.data.summary) || Array.from(plain).slice(0, 90).join(""),
+    publishedAt: publishedDate(post.data.publishedAt, source.mtime),
+    category: string(post.data.category) || "未分类",
+    tags: Array.isArray(post.data.tags)
+      ? [...new Set(post.data.tags.map(string).filter(Boolean))]
+      : [],
+    icon: string(post.data.icon) || undefined,
+    cover:
+      /^\/blog\/(?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|webp|avif|gif|svg)$/i.test(
+        cover
+      )
+        ? cover
+        : undefined,
+    featured: post.data.featured === true,
+    readingMinutes: Math.max(1, Math.ceil(count / 400 + words / 220)),
+  }
+}
 
-type SearchEntry = { href: string; label: string; keywords: string }
-type SearchCache = Map<
-  string,
-  { version: string; date: string; slug: string; entry: SearchEntry }
->
-let searchCache: SearchCache = new Map()
-
-// Rescan on every request to pick up additions and deletions; keep only metadata.
-export const getBlogSearchEntries = cache(async () => {
-  const previous = searchCache
-  const next: SearchCache = new Map()
+// Rescan every request to pick up additions and deletions; cache only metadata.
+const getBlogIndex = cache(async () => {
+  const previous = metadataCache
   const entries = await Promise.all(
-    (await blogSources()).map(({ slug, base, source }) =>
+    (await inspectSources()).map((source) =>
       optional(async () => {
-        const resolved = await inspectSource(base, source)
-        if (!resolved) return null
-        const { path, file } = resolved
-        const version = [
-          path,
-          file.dev,
-          file.ino,
-          file.size,
-          file.mtimeMs,
-          file.ctimeMs,
-        ].join("\0")
-        const cached = previous.get(slug)
-        if (cached?.version === version) {
-          next.set(slug, cached)
+        const cached = previous.get(source.slug)
+        if (
+          cached?.source.version === source.version &&
+          cached.source.bundled === source.bundled
+        )
           return cached
-        }
-        const { data, title, category, tags } = await readPost(path, slug)
-        const indexed = {
-          slug,
-          version,
-          date: publishedDate(data.publishedAt, file.mtime),
-          entry: {
-            href: blogHref(slug),
-            label: title,
-            keywords: [category, ...tags].join(" "),
-          },
-        }
-        next.set(slug, indexed)
-        return indexed
+        const post = await readPost(source.path, source.slug)
+        return { source, meta: toMeta(source, post) }
       })
     )
   )
-  searchCache = next
-  return entries
-    .filter((entry) => entry !== null)
-    .sort(
-      (a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug)
-    )
-    .map(({ entry }) => entry)
+  const available = entries.filter((item) => item !== null)
+  metadataCache = new Map(available.map((item) => [item.meta.slug, item]))
+  return available.sort(
+    (a, b) =>
+      b.meta.publishedAt.localeCompare(a.meta.publishedAt) ||
+      a.meta.slug.localeCompare(b.meta.slug)
+  )
 })
+
+export async function getBlogMetadata() {
+  return (await getBlogIndex()).map(({ meta }) => meta)
+}
+
+export const getBlogPost = cache(
+  async (slug: string): Promise<BlogPost | null> => {
+    if (!slugPattern.test(slug)) return null
+    const item = (await getBlogIndex()).find(({ meta }) => meta.slug === slug)
+    if (!item) return null
+    return optional(async () => {
+      const { body } = await readPost(item.source.path, slug)
+      return { meta: item.meta, body, bundled: item.source.bundled }
+    })
+  }
+)
+
+export async function getBlogSearchEntries() {
+  return (await getBlogIndex()).map(({ meta }) => ({
+    href: blogHref(meta.slug),
+    label: meta.title,
+    keywords: [meta.category, ...meta.tags].join(" "),
+  }))
+}
 
 export async function blogAsset(slug: string, parts: string[]) {
   if (
@@ -258,7 +272,6 @@ export async function blogAsset(slug: string, parts: string[]) {
   if (!Object.hasOwn(imageTypes, extension)) return null
   try {
     const base = await realpath(root)
-    // A standalone source takes precedence over a bundle with the same slug.
     if ((await entry(join(base, `${slug}.md`)))?.isFile()) return null
     if ((await entry(join(base, `${slug}.mdx`)))?.isFile()) return null
     const source = await bundleSource(base, slug)

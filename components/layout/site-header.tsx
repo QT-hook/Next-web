@@ -39,11 +39,7 @@ function GithubLink({ drawer = false }: { drawer?: boolean }) {
   )
 }
 
-export function SiteHeader({
-  articleLinks,
-}: {
-  articleLinks: { href: string; label: string; keywords: string }[]
-}) {
+export function SiteHeader() {
   const pathname = usePathname()
   const [compact, setCompact] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -128,7 +124,7 @@ export function SiteHeader({
             </div>
           </div>
           <div data-measure-slot className="site-controls">
-            <SearchDialog blocked={drawerOpen} articleLinks={articleLinks} />
+            <SearchDialog blocked={drawerOpen} />
             <ThemeToggle />
           </div>
           <div className="site-desktop-slot" inert={compact}>
