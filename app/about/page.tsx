@@ -26,11 +26,13 @@ export default async function AboutPage() {
             专注现代 Web 与底层工具链。
           </p>
           <ul className="flex flex-wrap gap-2">
-            {["Ubuntu / Omarchy","Rust","Bun + Next.js","shdacn"].map((tag) => (
-              <li key={tag} className="content-chip">
-                {tag}
-              </li>
-            ))}
+            {["Ubuntu / Omarchy", "Rust", "Bun + Next.js", "shadcn"].map(
+              (tag) => (
+                <li key={tag} className="content-chip">
+                  {tag}
+                </li>
+              )
+            )}
           </ul>
         </div>
         <Image
@@ -60,7 +62,7 @@ export default async function AboutPage() {
                   </strong>{" "}
                   次贡献 · 过去一年
                   {calendar.source === "snapshot" &&
-                    ` · 快照${calendar.updatedAt ? ` ${calendar.updatedAt.slice(0, 10)}` : ""}`}
+                    ` · 快照${calendar.updatedAt ? ` ${calendar.updatedAt}` : ""}`}
                 </>
               ) : (
                 "暂无可显示的贡献数据"

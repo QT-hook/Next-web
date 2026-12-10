@@ -6,6 +6,8 @@ import { cache } from "react"
 import { parse } from "yaml"
 
 import { blogHref, type BlogMeta } from "@/lib/blog-types"
+import { isIsoDate } from "@/lib/iso-date"
+import { describeMarkdown } from "@/lib/markdown-source"
 
 const root = resolve("content/blog")
 const slugPattern = /^[\p{L}\p{N}][\p{L}\p{N}-]*$/u
@@ -25,7 +27,7 @@ type Source = {
   version: string
   mtime: Date
 }
-type ParsedPost = { body: string; data: Record<string, unknown>; title: string }
+type ParsedPost = { body: string; data: Record<string, unknown> }
 export type BlogPost = { meta: BlogMeta; body: string; bundled: boolean }
 type IndexEntry = { source: Source; meta: BlogMeta }
 let metadataCache = new Map<string, IndexEntry>()
@@ -134,52 +136,35 @@ async function inspectSources(): Promise<Source[]> {
   return sources.filter((source): source is Source => source !== null)
 }
 
-const readPost = cache(
-  async (path: string, slug: string): Promise<ParsedPost> => {
-    const raw = (
-      await readFile(/* turbopackIgnore: true */ path, "utf8")
-    ).replace(/\r\n/g, "\n")
-    const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(raw)
-    const body = front ? raw.slice(front[0].length) : raw
-    let data: Record<string, unknown> = {}
-    if (front) {
-      try {
-        const parsed: unknown = parse(front[1], { maxAliasCount: 0 })
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-          data = parsed as Record<string, unknown>
-      } catch {
-        /* A malformed header does not unpublish the article. */
-      }
-    }
-    return {
-      body,
-      data,
-      title: string(data.title) || /^#\s+(.+)$/m.exec(body)?.[1] || slug,
+const readPost = cache(async (path: string): Promise<ParsedPost> => {
+  const raw = (
+    await readFile(/* turbopackIgnore: true */ path, "utf8")
+  ).replace(/\r\n/g, "\n")
+  const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(raw)
+  const body = front ? raw.slice(front[0].length) : raw
+  let data: Record<string, unknown> = {}
+  if (front) {
+    try {
+      const parsed: unknown = parse(front[1], { maxAliasCount: 0 })
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        data = parsed as Record<string, unknown>
+    } catch {
+      /* A malformed header does not unpublish the article. */
     }
   }
-)
+  return { body, data }
+})
 
 function publishedDate(value: unknown, mtime: Date) {
   const date = string(value)
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    const time = Date.parse(date)
-    if (
-      Number.isFinite(time) &&
-      new Date(time).toISOString().slice(0, 10) === date
-    )
-      return date
-  }
-  return mtime.toISOString().slice(0, 10)
+  return isIsoDate(date) ? date : mtime.toISOString().slice(0, 10)
 }
 
 function toMeta(source: Source, post: ParsedPost): BlogMeta {
-  const plain = post.body
-    .replace(/^#\s+.*$/gm, "")
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[#*_`>]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
+  const { title, text: plain } = describeMarkdown(
+    post.body,
+    string(post.data.title)
+  )
   const cjk =
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
   const count = plain.match(cjk)?.length ?? 0
@@ -187,7 +172,7 @@ function toMeta(source: Source, post: ParsedPost): BlogMeta {
   const cover = string(post.data.cover)
   return {
     slug: source.slug,
-    title: post.title,
+    title: title || source.slug,
     summary:
       string(post.data.summary) || Array.from(plain).slice(0, 90).join(""),
     publishedAt: publishedDate(post.data.publishedAt, source.mtime),
@@ -219,7 +204,7 @@ const getBlogIndex = cache(async () => {
           cached.source.bundled === source.bundled
         )
           return cached
-        const post = await readPost(source.path, source.slug)
+        const post = await readPost(source.path)
         return { source, meta: toMeta(source, post) }
       })
     )
@@ -243,7 +228,7 @@ export const getBlogPost = cache(
     const item = (await getBlogIndex()).find(({ meta }) => meta.slug === slug)
     if (!item) return null
     return optional(async () => {
-      const { body } = await readPost(item.source.path, slug)
+      const { body } = await readPost(item.source.path)
       return { meta: item.meta, body, bundled: item.source.bundled }
     })
   }

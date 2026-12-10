@@ -21,7 +21,12 @@ write_post() {
 publishedAt: '2026-02-30'
 tags: [WebGL]
 ---
-# $1
+~~~md
+# Title inside a code example
+~~~
+
+$1
+====================
 
 [跳到小节](#smoke-heading) · [返回文章顶部](#article-top) · 脚注[^sample]
 
@@ -52,6 +57,12 @@ response=$(curl -fsS "$base/")
 [[ $response != *"$slug"* ]] || { printf '%s\n' 'Homepage included the blog search index.' >&2; exit 1; }
 expect /blog 'Content smoke title A'
 expect /api/blog-search 'Content smoke title A'
+expect "/blog/$slug" '>Content smoke title A</h1>'
+[[ $response != *'id="section-content-smoke-title-a"'* ]] || {
+  printf '%s\n' 'Fallback title was repeated in the article body.' >&2; exit 1
+}
+expect "/blog/$slug" 'name="description" content="跳到小节'
+expect "/blog/$slug" 'Title inside a code example'
 expect "/blog/$slug" 'data-variant="highlighted"'
 expect "/blog/$slug" "blog-assets/$slug/images/test.png"
 expect /api/blog-search 'WebGL'

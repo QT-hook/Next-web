@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { cache } from "react"
 
+import { validateCalendar } from "@/lib/contribution-data"
 import type {
   ContributionCalendar,
   ContributionDay,
@@ -38,16 +39,6 @@ type ApiResult = {
   errors?: unknown[]
 }
 
-function validDay(day: ContributionDay) {
-  return (
-    day &&
-    /^\d{4}-\d{2}-\d{2}$/.test(day.date) &&
-    Number.isInteger(day.count) &&
-    day.count >= 0 &&
-    [0, 1, 2, 3, 4].includes(day.level)
-  )
-}
-
 export const getContributions = cache(
   async (): Promise<ContributionCalendar | null> => {
     const tokens = [
@@ -78,29 +69,26 @@ export const getContributions = cache(
           result.data?.user?.contributionsCollection.contributionCalendar
         if (result.errors?.length || !calendar) continue
         const days = calendar.weeks.flatMap((week) =>
-          week.contributionDays.map((day): ContributionDay => ({
+          week.contributionDays.map((day) => ({
             date: day.date,
             count: day.contributionCount,
-            level: levels.get(day.contributionLevel) ?? 0,
+            level: levels.get(day.contributionLevel),
           }))
         )
-        if (days.length && days.every(validDay))
-          return { source: "github", days, total: calendar.totalContributions }
+        const valid = validateCalendar(
+          { days, total: calendar.totalContributions },
+          "github"
+        )
+        if (valid) return valid
       } catch {
         if (signal.aborted) break
       }
     }
     try {
-      const snapshot = JSON.parse(
+      const snapshot: unknown = JSON.parse(
         await readFile(resolve("data/github-contributions.json"), "utf8")
-      ) as ContributionCalendar
-      if (
-        snapshot.days?.length &&
-        snapshot.days.every(validDay) &&
-        Number.isInteger(snapshot.total) &&
-        snapshot.total >= 0
       )
-        return { ...snapshot, source: "snapshot" }
+      return validateCalendar(snapshot, "snapshot")
     } catch {
       /* No verified snapshot is available. */
     }

@@ -28,7 +28,7 @@ export default async function ArticlePage({ params }: Props) {
   if (!current || index < 0) notFound()
   const { meta, body, bundled } = current
   const { headings, content } = await renderMarkdown(body, {
-    omitTitle: true,
+    articleTitle: meta.title,
     assetBase: bundled ? `/blog-assets/${encodeURIComponent(slug)}` : undefined,
   })
   return (

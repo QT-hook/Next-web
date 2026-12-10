@@ -6,10 +6,7 @@ import Link from "next/link"
 import { Fragment, type ReactNode } from "react"
 import { jsx, jsxs } from "react/jsx-runtime"
 import rehypeSlug from "rehype-slug"
-import remarkGfm from "remark-gfm"
-import remarkParse from "remark-parse"
 import remarkRehype, { defaultHandlers } from "remark-rehype"
-import { unified } from "unified"
 
 import {
   CodeBlock,
@@ -21,6 +18,7 @@ import {
   CodeBlockTitle,
 } from "@/components/ui/code-block"
 import { highlightCode } from "@/lib/highlighter"
+import { createMarkdownProcessor, firstTitleIndex } from "@/lib/markdown-source"
 
 export type Heading = { id: string; label: string; depth: number }
 
@@ -88,11 +86,13 @@ function collectText(node: Root | Element): string {
 
 export async function renderMarkdown(
   source: string,
-  options: { omitTitle?: boolean; assetBase?: string; sections?: boolean } = {}
+  options: {
+    articleTitle?: string
+    assetBase?: string
+    sections?: boolean
+  } = {}
 ) {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkGfm)
+  const processor = createMarkdownProcessor()
     .use(remarkRehype, {
       handlers: {
         code(state, node) {
@@ -105,9 +105,9 @@ export async function renderMarkdown(
     })
     .use(rehypeSlug, { prefix: "section-" })
   const parsed = processor.parse(source)
-  if (options.omitTitle) {
-    const first = parsed.children[0]
-    if (first?.type === "heading" && first.depth === 1) parsed.children.shift()
+  if (options.articleTitle !== undefined) {
+    const titleIndex = firstTitleIndex(parsed, options.articleTitle)
+    if (titleIndex >= 0) parsed.children.splice(titleIndex, 1)
     for (const node of parsed.children)
       if (node.type === "heading" && node.depth === 1) node.depth = 2
   }
